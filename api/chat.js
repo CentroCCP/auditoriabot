@@ -1,0 +1,31 @@
+export default async function handler(req, res) {
+  if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+
+  const { message } = req.body || {};
+  if (!message) return res.status(400).json({ error: "Missing message" });
+
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return res.status(500).json({ error: "Missing GEMINI_API_KEY" });
+
+  try {
+    const r = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: message }] }],
+          systemInstruction: {
+            parts: [{ text: "Eres un asistente médico administrativo premium. Responde breve, claro y con tono profesional." }]
+          }
+        })
+      }
+    );
+
+    const data = await r.json();
+    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    return res.status(200).json({ reply });
+  } catch (e) {
+    return res.status(500).json({ error: "Upstream error" });
+  }
+}
